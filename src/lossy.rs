@@ -1,5 +1,5 @@
 //! Lossy frames: the `VP8 ` chunk through rivet-vp8, and the conversion
-//! between its 4:2:0 Y'CbCr and RGB.
+//! between its 4:2:0 `Y'CbCr` and RGB.
 //!
 //! RFC 9649 section 2.5 says Recommendation 601 SHOULD be used and leaves
 //! the details (range, chroma siting, upsampling, rounding) to the

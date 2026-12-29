@@ -48,6 +48,7 @@ impl Default for EncoderConfig {
 
 impl EncoderConfig {
     /// Lossless at effort 4, exact.
+    #[must_use]
     pub fn lossless() -> Self {
         EncoderConfig {
             lossless: true,
@@ -56,6 +57,7 @@ impl EncoderConfig {
     }
 
     /// Lossy at `quality`.
+    #[must_use]
     pub fn lossy(quality: u8) -> Self {
         EncoderConfig {
             quality,
@@ -155,6 +157,13 @@ fn frame_chunks(image: &Image, config: &EncoderConfig) -> Result<(Vec<u8>, bool)
 /// The simple format (one `VP8 ` or `VP8L` chunk) is written when it can
 /// hold the picture; the extended format (`VP8X`) when there is metadata or
 /// a lossy image has alpha.
+///
+/// # Errors
+///
+/// [`Error::InvalidInput`](crate::Error::InvalidInput) if the quality or
+/// effort is out of range, a side is 0 or longer than the format codes, or
+/// the RGBA buffer does not match the size; [`Error::Vp8`](crate::Error::Vp8)
+/// if rivet-vp8 refuses the picture.
 pub fn encode(image: &Image, config: &EncoderConfig) -> Result<Vec<u8>> {
     config.check()?;
     check_image(image, config.lossless)?;
@@ -280,6 +289,11 @@ pub struct AnimationEncoder {
 
 impl AnimationEncoder {
     /// An encoder for a `width` x `height` canvas.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`](crate::Error::InvalidInput) if the quality or
+    /// effort is out of range, or a side is 0 or above 2^24.
     pub fn new(
         width: u32,
         height: u32,
@@ -303,6 +317,13 @@ impl AnimationEncoder {
     }
 
     /// Adds a frame shown for `duration_ms`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`](crate::Error::InvalidInput) if the frame is
+    /// not the canvas's size, its buffer does not match, it lasts 2^24 ms or
+    /// more, or the region to code is longer on a side than the format codes;
+    /// [`Error::Vp8`](crate::Error::Vp8) if rivet-vp8 refuses the picture.
     pub fn add_frame(&mut self, image: &Image, duration_ms: u32) -> Result<()> {
         if (image.width, image.height) != (self.width, self.height) {
             return Err(invalid(format!(
@@ -404,6 +425,11 @@ impl AnimationEncoder {
     }
 
     /// The file.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`](crate::Error::InvalidInput) if no frame was
+    /// added, or the file would be larger than RIFF can hold.
     pub fn finish(self) -> Result<Vec<u8>> {
         if self.frames == 0 {
             return Err(invalid("an animation with no frames"));

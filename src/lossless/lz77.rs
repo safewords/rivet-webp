@@ -213,21 +213,20 @@ impl Finder<'_> {
 
     #[inline]
     fn score(&self, i: usize, len: usize, dist: usize) -> f32 {
-        match self.model {
-            Some(m) => m.literals(i, i + len) - m.copy(len, self.coder.code(dist)),
-            None => {
-                let plane = self.coder.is_plane(dist);
-                if len < if plane { 2 } else { 3 } {
-                    return 0.0;
-                }
-                // About a byte of description per far distance code bit.
-                let penalty = if plane {
-                    0.0
-                } else {
-                    1.0 + ((usize::BITS - dist.leading_zeros()) / 4) as f32
-                };
-                len as f32 * 4.0 - penalty
+        if let Some(m) = self.model {
+            m.literals(i, i + len) - m.copy(len, self.coder.code(dist))
+        } else {
+            let plane = self.coder.is_plane(dist);
+            if len < if plane { 2 } else { 3 } {
+                return 0.0;
             }
+            // About a byte of description per far distance code bit.
+            let penalty = if plane {
+                0.0
+            } else {
+                1.0 + (dist.bit_width() / 4) as f32
+            };
+            len as f32 * 4.0 - penalty
         }
     }
 

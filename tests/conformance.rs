@@ -3,10 +3,10 @@
 //!
 //! - **libwebp-test-data**: `libwebp_tests.md5` holds the MD5 of libwebp's
 //!   `dwebp` output for each file as PAM (RGBA) and PGM (the decoded
-//!   Y'CbCr planes, then alpha). Lossless files must match the PAM digest
+//!   `Y'CbCr` planes, then alpha). Lossless files must match the PAM digest
 //!   exactly. Lossy files must match the PGM digest exactly (the VP8 planes
 //!   and the alpha plane bit for bit); their RGB depends on each decoder's
-//!   Y'CbCr conversion, which RFC 9649 leaves open, and is compared with
+//!   `Y'CbCr` conversion, which RFC 9649 leaves open, and is compared with
 //!   reference renderings in `gallery` below. The `lossless_vec_*` files
 //!   must decode to `grid.pam` / `peak.pam`, and
 //!   `lossless_color_transform.webp` to its `.pam`.
@@ -55,7 +55,7 @@ fn read_pam(path: &Path) -> webp::Image {
     webp::Image::new(w, h, b[end..].to_vec()).unwrap()
 }
 
-/// A WebP file's top-level chunks (and an ANMF's), by FourCC.
+/// A WebP file's top-level chunks (and an ANMF's), by `FourCC`.
 fn chunks(data: &[u8]) -> Vec<([u8; 4], &[u8])> {
     let mut out = Vec::new();
     let mut at = 12;

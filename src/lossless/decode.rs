@@ -3,7 +3,10 @@
 use super::transform::{
     add_green, bundle_bits, inverse_color, inverse_color_indexing, inverse_predictor,
 };
-use super::*;
+use super::{
+    CODE_LENGTH_ORDER, NUM_DISTANCE_CODES, NUM_LENGTH_CODES, NUM_LITERALS, SIGNATURE, cache_index,
+    code_to_distance, prefix_base, subsample, transform,
+};
 use crate::bits::BitReader;
 use crate::error::{Result, bitstream, limit, unsupported};
 use crate::huffman::HuffmanTable;
@@ -138,10 +141,10 @@ fn decode_image_stream(br: &mut BitReader<'_>, width: usize, height: usize) -> R
     for t in transforms.iter().rev() {
         match t {
             Transform::Predictor { bits, width, image } => {
-                inverse_predictor(&mut px, *width, height, *bits, image)
+                inverse_predictor(&mut px, *width, height, *bits, image);
             }
             Transform::Color { bits, width, image } => {
-                inverse_color(&mut px, *width, height, *bits, image)
+                inverse_color(&mut px, *width, height, *bits, image);
             }
             Transform::SubtractGreen => add_green(&mut px),
             Transform::ColorIndexing { bits, width, table } => {
@@ -295,14 +298,13 @@ fn decode_coded_image(
         }
         let s = g.green.read(br) as usize;
         if s < NUM_LITERALS {
-            let argb = match g.fixed_rba {
-                Some(rba) => rba | ((s as u32) << 8),
-                None => {
-                    let r = u32::from(g.red.read(br));
-                    let b = u32::from(g.blue.read(br));
-                    let a = u32::from(g.alpha.read(br));
-                    (a << 24) | (r << 16) | ((s as u32) << 8) | b
-                }
+            let argb = if let Some(rba) = g.fixed_rba {
+                rba | ((s as u32) << 8)
+            } else {
+                let r = u32::from(g.red.read(br));
+                let b = u32::from(g.blue.read(br));
+                let a = u32::from(g.alpha.read(br));
+                (a << 24) | (r << 16) | ((s as u32) << 8) | b
             };
             px.push(argb);
             x += 1;
