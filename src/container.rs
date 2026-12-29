@@ -5,7 +5,7 @@ use crate::Limits;
 use crate::error::{Result, bitstream, limit};
 use crate::lossless;
 
-/// One chunk: its FourCC and payload (padding excluded).
+/// One chunk: its `FourCC` and payload (padding excluded).
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Chunk<'a> {
     pub(crate) fourcc: [u8; 4],
@@ -27,7 +27,7 @@ pub(crate) fn chunks(body: &[u8]) -> Result<Vec<Chunk<'_>>> {
         if size > body.len() - start {
             return Err(bitstream(format!(
                 "chunk '{}' of {size} bytes runs past the end of the file",
-                fourcc_name(&fourcc)
+                fourcc_name(fourcc)
             )));
         }
         out.push(Chunk {
@@ -39,8 +39,8 @@ pub(crate) fn chunks(body: &[u8]) -> Result<Vec<Chunk<'_>>> {
     Ok(out)
 }
 
-/// A FourCC for messages.
-pub(crate) fn fourcc_name(f: &[u8; 4]) -> String {
+/// A `FourCC` for messages.
+pub(crate) fn fourcc_name(f: [u8; 4]) -> String {
     f.iter()
         .map(|&b| {
             if b.is_ascii_graphic() || b == b' ' {
@@ -192,10 +192,10 @@ pub(crate) fn parse<'a>(data: &'a [u8], limits: &Limits) -> Result<Parsed<'a>> {
             return Ok(p);
         }
         b"VP8X" => {}
-        other => {
+        _ => {
             return Err(bitstream(format!(
                 "WebP file starting with chunk '{}'",
-                fourcc_name(other)
+                fourcc_name(first.fourcc)
             )));
         }
     }
@@ -402,6 +402,10 @@ fn frame(d: &[u8], canvas_w: u32, canvas_h: u32) -> Result<FrameRef<'_>> {
 }
 
 /// Appends a chunk (header, payload, padding) to `out`.
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "a FourCC is written as a byte string, which is a reference"
+)]
 pub(crate) fn write_chunk(out: &mut Vec<u8>, fourcc: &[u8; 4], payload: &[u8]) {
     out.extend_from_slice(fourcc);
     out.extend_from_slice(&(payload.len() as u32).to_le_bytes());

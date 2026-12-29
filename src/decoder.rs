@@ -19,7 +19,7 @@ pub enum Format {
 /// section 2.7.1.6 asks writers to preserve them).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UnknownChunk {
-    /// The chunk's FourCC.
+    /// The chunk's `FourCC`.
     pub fourcc: [u8; 4],
     /// Its payload.
     pub data: Vec<u8>,
@@ -109,11 +109,24 @@ pub struct Decoder<'a> {
 
 impl<'a> Decoder<'a> {
     /// Reads the container with the default options.
+    ///
+    /// # Errors
+    ///
+    /// As [`with_options`](Self::with_options).
     pub fn new(data: &'a [u8]) -> Result<Self> {
         Self::with_options(data, DecodeOptions::default())
     }
 
     /// Reads the container.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Bitstream`](crate::Error::Bitstream) for a malformed
+    /// container, [`Error::LimitExceeded`](crate::Error::LimitExceeded) for a
+    /// canvas or a frame count over the limits,
+    /// [`Error::Unsupported`](crate::Error::Unsupported) for a lossless
+    /// bitstream version other than 0, [`Error::Vp8`](crate::Error::Vp8) for
+    /// a lossy frame header rivet-vp8 refuses.
     pub fn with_options(data: &'a [u8], options: DecodeOptions) -> Result<Self> {
         let parsed = container::parse(data, &options.limits)?;
         Ok(Decoder { parsed, options })
@@ -182,6 +195,15 @@ impl<'a> Decoder<'a> {
 
     /// The picture: a still image, or an animation's first frame as
     /// composited on its canvas.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Bitstream`](crate::Error::Bitstream),
+    /// [`Error::Unsupported`](crate::Error::Unsupported) or
+    /// [`Error::Vp8`](crate::Error::Vp8) if the image data cannot be decoded,
+    /// [`Error::LimitExceeded`](crate::Error::LimitExceeded) if an
+    /// animation's canvas is over
+    /// [`Limits::max_animation_pixels`](crate::Limits::max_animation_pixels).
     pub fn decode(&self) -> Result<Image> {
         if self.parsed.animated {
             return match self.frames().next() {
@@ -200,6 +222,7 @@ impl<'a> Decoder<'a> {
 
     /// The frames of an animation, each composited onto the canvas (a
     /// still gives one frame).
+    #[must_use]
     pub fn frames(&self) -> Frames<'_, 'a> {
         Frames {
             dec: self,

@@ -24,7 +24,7 @@
 //!   ask for, checked before anything is allocated.
 //!
 //! Pixels in and out are 8-bit RGBA, not premultiplied ([`Image`]).
-//! Lossy pictures convert from and to Y'CbCr with BT.601 (RFC 9649
+//! Lossy pictures convert from and to `Y'CbCr` with BT.601 (RFC 9649
 //! section 2.5).
 //!
 //! ```
@@ -72,6 +72,10 @@ pub struct Image {
 
 impl Image {
     /// An image from its RGBA bytes; fails if the length does not match.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`] if `rgba` is not `width * height * 4` bytes.
     pub fn new(width: u32, height: u32, rgba: Vec<u8>) -> Result<Image> {
         if rgba.len() as u64 != u64::from(width) * u64::from(height) * 4 {
             return Err(error::invalid(format!(
@@ -88,6 +92,7 @@ impl Image {
     }
 
     /// Whether any pixel is less than opaque.
+    #[must_use]
     pub fn has_alpha(&self) -> bool {
         self.rgba.as_chunks::<4>().0.iter().any(|p| p[3] != 255)
     }
@@ -119,12 +124,20 @@ impl Default for Limits {
 
 /// Decodes a WebP file: a still image, or the first frame of an animation
 /// as composited on its canvas.
+///
+/// # Errors
+///
+/// As [`Decoder::new`] and [`Decoder::decode`].
 pub fn decode(data: &[u8]) -> Result<Image> {
     Decoder::new(data)?.decode()
 }
 
 /// Reads a WebP file's description (size, alpha, animation, metadata)
 /// without decoding pixels.
+///
+/// # Errors
+///
+/// As [`Decoder::new`].
 pub fn probe(data: &[u8]) -> Result<Info> {
     Ok(Decoder::new(data)?.info())
 }

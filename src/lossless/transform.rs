@@ -146,7 +146,7 @@ pub(crate) fn inverse_predictor(
                 x = end;
             }
         }
-    })
+    });
 }
 
 /// Pixels `x0..x1` of `cur` (none of them the last column, all past the
@@ -158,26 +158,23 @@ fn predict_run(mode: u32, cur: &mut [u32], above: &[u32], x0: usize, x1: usize) 
         if x0 >= x1 {
             return;
         }
-        match M {
+        if matches!(M, 2..=4) {
             // No dependence on the left: independent pixels.
-            2..=4 => {
-                let off = match M {
-                    2 => 0,
-                    3 => 1,
-                    _ => -1isize,
-                };
-                let src = &above[(x0 as isize + off) as usize..(x1 as isize + off) as usize];
-                for (c, &a) in cur[x0..x1].iter_mut().zip(src) {
-                    *c = add_pixels(*c, a);
-                }
+            let off = match M {
+                2 => 0,
+                3 => 1,
+                _ => -1isize,
+            };
+            let src = &above[(x0 as isize + off) as usize..(x1 as isize + off) as usize];
+            for (c, &a) in cur[x0..x1].iter_mut().zip(src) {
+                *c = add_pixels(*c, a);
             }
-            _ => {
-                let mut l = cur[x0 - 1];
-                for i in x0..x1 {
-                    let v = add_pixels(cur[i], predict(M, l, above[i], above[i - 1], above[i + 1]));
-                    cur[i] = v;
-                    l = v;
-                }
+        } else {
+            let mut l = cur[x0 - 1];
+            for i in x0..x1 {
+                let v = add_pixels(cur[i], predict(M, l, above[i], above[i - 1], above[i + 1]));
+                cur[i] = v;
+                l = v;
             }
         }
     }
@@ -255,8 +252,8 @@ pub(crate) struct ColorTransformElement {
 }
 
 impl ColorTransformElement {
-    /// From a colour-transform-image pixel: red is red_to_blue, green
-    /// green_to_blue, blue green_to_red.
+    /// From a colour-transform-image pixel: red is `red_to_blue`, green
+    /// `green_to_blue`, blue `green_to_red`.
     pub(crate) fn from_pixel(p: u32) -> Self {
         ColorTransformElement {
             green_to_red: p as u8 as i8,
@@ -300,7 +297,7 @@ pub(crate) fn inverse_color(
                 }
             }
         }
-    })
+    });
 }
 
 #[inline(always)]
@@ -332,7 +329,7 @@ pub(crate) fn add_green(px: &mut [u32]) {
             let g = (*p >> 8) & 0xff;
             *p = add_pixels(*p, (g << 16) | g);
         }
-    })
+    });
 }
 
 /// Subtract-green, the encoder's direction.
@@ -433,7 +430,7 @@ mod tests {
             for s in [0, 8, 16, 24] {
                 assert_eq!(
                     (avg >> s) & 0xff,
-                    (((x >> s) & 0xff) + ((y >> s) & 0xff)) / 2
+                    u32::midpoint((x >> s) & 0xff, (y >> s) & 0xff)
                 );
             }
         }

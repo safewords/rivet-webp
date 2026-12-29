@@ -3,7 +3,7 @@
 //! exactly and RGB close, animations must composite back to their frames,
 //! metadata must come back as given.
 //!
-//! With `WEBP_TESTDATA_DIR` set (tools/fetch_testdata.py), the natural
+//! With `WEBP_TESTDATA_DIR` set (`tools/fetch_testdata.py`), the natural
 //! images of the WebP gallery are round-tripped too and the lossless sizes
 //! compared with PNG (rivet-png at its strongest setting); run with
 //! `--nocapture` for the table.
@@ -52,7 +52,7 @@ fn synthetic() -> Vec<(&'static str, Image)> {
                 [
                     (x * 255 / 172) as u8,
                     (y * 255 / 90) as u8,
-                    ((x + y) / 2) as u8,
+                    u32::midpoint(x, y) as u8,
                     255,
                 ]
             }),

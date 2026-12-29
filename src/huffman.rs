@@ -47,7 +47,7 @@ impl HuffmanTable {
         let mut used = 0usize;
         let mut last = 0usize;
         for (s, &l) in lengths.iter().enumerate() {
-            if l as u32 > MAX_LENGTH {
+            if u32::from(l) > MAX_LENGTH {
                 return Err(bitstream("prefix code length above 15"));
             }
             if l > 0 {

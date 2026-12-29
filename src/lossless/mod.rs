@@ -85,7 +85,7 @@ pub(crate) fn prefix_encode(value: usize) -> (usize, u32, u32) {
         return (value - 1, 0, 0);
     }
     let d = (value - 1) as u32;
-    let high = 31 - d.leading_zeros();
+    let high = d.ilog2();
     let second = (d >> (high - 1)) & 1;
     let extra_bits = high - 1;
     (

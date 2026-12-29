@@ -31,7 +31,10 @@ use super::transform::{
     ColorTransformElement, bundle, bundle_bits, forward_color_pixel, mode_of, predictor_at,
     sub_pixels, subtract_green,
 };
-use super::*;
+use super::{
+    CODE_LENGTH_ORDER, NUM_LENGTH_CODES, NUM_LITERALS, SIGNATURE, cache_index, prefix_encode,
+    subsample,
+};
 use crate::bits::BitWriter;
 use crate::huffman::{codes_from_lengths, lengths_from_counts};
 
@@ -66,14 +69,15 @@ pub(crate) fn encode_headerless(
 /// The strategies are independent, so they run on several threads; the
 /// first of the smallest is kept, as in a serial run.
 fn best_stream(px: &[u32], width: usize, height: usize, effort: u8) -> Vec<u8> {
-    let small = width * height <= 4096;
-    let palette = palette_of(px);
     #[derive(Clone, Copy)]
     enum Strategy {
         Palette,
         Spatial { color: bool },
         Plain,
     }
+
+    let small = width * height <= 4096;
+    let palette = palette_of(px);
     let mut tried = Vec::new();
     if palette.is_some() {
         tried.push(Strategy::Palette);
@@ -268,7 +272,7 @@ fn choose_predictors(px: &[u32], width: usize, height: usize, bits: u32, effort:
     };
     // A prior that small residuals (either sign) are likely.
     let mut hist = [[0u32; 256]; 4];
-    for h in hist.iter_mut() {
+    for h in &mut hist {
         for (v, c) in h.iter_mut().enumerate() {
             let d = (v as i32).min(256 - v as i32);
             *c = (64 >> d.min(6)) as u32;
@@ -509,25 +513,22 @@ fn choose_cache_bits(tokens: &[Token], px: &[u32], effort: u8) -> u32 {
             let mut cache = vec![0u32; 1 << bits];
             let mut pos = 0;
             for t in tokens {
-                match *t {
-                    Token::Copy { len, .. } => {
-                        for &p in &px[pos..pos + len as usize] {
-                            cache[cache_index(p, bits)] = p;
-                        }
-                        h.add(t);
-                        pos += len as usize;
+                if let Token::Copy { len, .. } = *t {
+                    for &p in &px[pos..pos + len as usize] {
+                        cache[cache_index(p, bits)] = p;
                     }
-                    _ => {
-                        let p = px[pos];
-                        let k = cache_index(p, bits);
-                        if cache[k] == p {
-                            h.add(&Token::Cache(k as u32));
-                        } else {
-                            cache[k] = p;
-                            h.add(&Token::Literal(p));
-                        }
-                        pos += 1;
+                    h.add(t);
+                    pos += len as usize;
+                } else {
+                    let p = px[pos];
+                    let k = cache_index(p, bits);
+                    if cache[k] == p {
+                        h.add(&Token::Cache(k as u32));
+                    } else {
+                        cache[k] = p;
+                        h.add(&Token::Literal(p));
                     }
+                    pos += 1;
                 }
             }
         }
@@ -599,28 +600,25 @@ fn write_coded_image(
     } else {
         None
     };
-    let (block_bits, block_group, histograms) = match clusters {
-        Some((bits, map, hists)) => {
-            bw.write(1, 1);
-            bw.write(bits - 2, 3);
-            let (ew, eh) = (subsample(width, bits), subsample(height, bits));
-            let image: Vec<u32> = map
-                .iter()
-                .map(|&g| 0xff000000 | ((g >> 8) << 16) | ((g & 0xff) << 8))
-                .collect();
-            write_coded_image(bw, &image, ew, eh, effort, false);
-            (bits, map, hists)
+    let (block_bits, block_group, histograms) = if let Some((bits, map, hists)) = clusters {
+        bw.write(1, 1);
+        bw.write(bits - 2, 3);
+        let (ew, eh) = (subsample(width, bits), subsample(height, bits));
+        let image: Vec<u32> = map
+            .iter()
+            .map(|&g| 0xff000000 | ((g >> 8) << 16) | ((g & 0xff) << 8))
+            .collect();
+        write_coded_image(bw, &image, ew, eh, effort, false);
+        (bits, map, hists)
+    } else {
+        if level0 {
+            bw.write(0, 1);
         }
-        None => {
-            if level0 {
-                bw.write(0, 1);
-            }
-            let mut h = Histogram::new(cache_bits);
-            for t in &tokens {
-                h.add(t);
-            }
-            (0, Vec::new(), vec![h])
+        let mut h = Histogram::new(cache_bits);
+        for t in &tokens {
+            h.add(t);
         }
+        (0, Vec::new(), vec![h])
     };
     let groups: Vec<[Code; 5]> = histograms
         .iter()
@@ -859,7 +857,7 @@ fn cluster(
                 let (ha, ca) = clusters[a].as_mut().unwrap();
                 ha.merge(&hb);
                 *ca = ha.cost();
-                for g in assign.iter_mut() {
+                for g in &mut assign {
                     if *g == b {
                         *g = a;
                     }
@@ -960,7 +958,7 @@ mod tests {
             assert!(out == px, "effort {effort}, {w}x{h}");
             let raw = decode::decode_headerless(&encode_headerless(px, w, h, effort, false), w, h)
                 .unwrap();
-            assert!(raw == px);
+            assert_eq!(raw, px);
         }
     }
 

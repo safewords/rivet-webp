@@ -555,7 +555,7 @@ fn mutated_conformance_files() {
         }
         for _ in 0..60 {
             let mut d = data.clone();
-            for _ in 0..1 + next() % 3 {
+            for _ in 0..=(next() % 3) {
                 let i = (next() % d.len() as u64) as usize;
                 d[i] ^= 1 << (next() % 8);
             }
